@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:api": "node server/api.mjs",
     "build": "tsc --noEmit && vite build",
-    "test": "tsc -p tsconfig.test.json && node --test tests/behavior.test.mjs tests/api.test.mjs tests/aqiDisplay.test.mjs tests/waqi-api.test.mjs && playwright test",
+    "test": "tsc -p tsconfig.test.json && node --test tests/behavior.test.mjs tests/api.test.mjs tests/aqiDisplay.test.mjs tests/waqi-api.test.mjs tests/route-efficiency.test.mjs && playwright test",
     "preview": "vite preview"
   },
   "dependencies": {

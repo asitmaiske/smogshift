@@ -528,8 +528,10 @@ async function getRouteComparison(body) {
         .filter((name) => name && name.toLowerCase() !== "-")
         .filter((name, position, names) => names.indexOf(name) === position)
         .slice(0, 4);
-      const areaLookup = await getRouteAreaLabels(coordinates, steps);
-      const stationResult = await getRouteStations(id, coordinates);
+      const [areaLookup, stationResult] = await Promise.all([
+        getRouteAreaLabels(coordinates, steps),
+        getRouteStations(id, coordinates),
+      ]);
       return {
         id,
         name: `Route ${String.fromCharCode(65 + index)}`,
