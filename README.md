@@ -12,7 +12,7 @@ Requires Node.js 22.12 or newer and npm.
 
 The Delhi sample routine and scripted Plot Twists work without credentials. Live routine generation requires Gemini; if it is unavailable, the planner keeps the current schedule and offers the Delhi sample routine instead.
 
-Run the deterministic, no-key tests with `npm test`. The suite covers the confirmed milk-stop receipt, Plot Twist Apply/Undo, locked pickup protection, Delhi detour limits, and Vercel handler responses.
+Run the deterministic tests with `npm test`. The suite covers the confirmed milk-stop receipt, Plot Twist Apply/Undo, locked pickup protection, Delhi detour limits, WAQI AQI validation/display, Vercel handler responses, and the Delhi sample-planner browser flow. After `npm install`, install the browser once with `npx playwright install chromium`.
 
 ### Vercel API configuration
 

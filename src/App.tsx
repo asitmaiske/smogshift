@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AirQualityPanel, { type AirQualityContext } from "./AirQualityPanel";
+import { getAqiDisplay } from "./aqiDisplay";
 import AskSmogShift from "./AskSmogShift";
 import RouteComparison from "./RouteComparison";
 import type {
@@ -113,9 +114,24 @@ function App() {
     .join(", ");
   const peakAqi = Math.max(...demoAqiHourly.map((entry) => entry.aqi));
   const lowestDemoAqi = Math.min(...demoAqiHourly.map((entry) => entry.aqi));
-  const currentAqiCategory = airQuality.value === undefined
-    ? null
-    : aqiCategory(airQuality.value);
+  const currentAqiDisplay = airQuality.status === "available"
+    ? getAqiDisplay({
+        value: airQuality.value,
+        mode: airQuality.mode,
+        station: airQuality.station,
+        readingTime: airQuality.readingTime,
+        source: airQuality.source,
+      })
+    : null;
+  const currentAqiCategory =
+    currentAqiDisplay?.status === "available" && airQuality.value !== undefined
+      ? aqiCategory(airQuality.value)
+      : null;
+  const aqiUnavailableLabel =
+    airQuality.message === "Station reading unavailable" ||
+    currentAqiDisplay?.status === "unavailable"
+      ? "Station reading unavailable"
+      : "AQI unavailable";
   const indoorSuggestion = purifierAvailability === "available"
     ? {
         title: "Use your air purifier",
@@ -349,12 +365,15 @@ function App() {
         <div className="topbar-right">
           <div className="header-conditions" aria-label="Selected location conditions">
             <span className="header-location">{airQuality.city}</span>
-            {currentAqiCategory && airQuality.value !== undefined ? (
-              <span className={`header-aqi ${currentAqiCategory.tone}`}>
-                AQI {airQuality.value} · {currentAqiCategory.label}
+            {currentAqiDisplay?.status === "available" && currentAqiCategory ? (
+              <span
+                className={`header-aqi ${currentAqiCategory.tone} ${currentAqiDisplay.beyondScale ? "aqi-beyond-scale" : ""}`}
+              >
+                AQI {currentAqiDisplay.label}
+                {!currentAqiDisplay.beyondScale && <> · {currentAqiCategory.label}</>}
               </span>
             ) : (
-              <span className="header-aqi unavailable">AQI unavailable</span>
+              <span className="header-aqi unavailable">{aqiUnavailableLabel}</span>
             )}
             {temperature.status === "available" && (
               <span className="header-temperature">{temperature.celsius.toFixed(1)}°C</span>
@@ -386,7 +405,7 @@ function App() {
           <section className="hourly-aqi-card" aria-labelledby="hourly-aqi-title">
             <div className="hourly-heading">
               <div>
-                <div className="eyebrow">DEMO · SAMPLE VALUES</div>
+                <div className="eyebrow">Delhi demo data</div>
                 <h2 id="hourly-aqi-title">Hourly AQI</h2>
               </div>
               <span>Illustrative sample · not a live forecast</span>

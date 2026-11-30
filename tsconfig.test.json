@@ -9,6 +9,7 @@
     "rootDir": "src"
   },
   "include": [
+    "src/aqiDisplay.ts",
     "src/chat.ts",
     "src/planner.ts",
     "src/plannerState.ts",

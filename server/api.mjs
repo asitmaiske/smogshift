@@ -227,24 +227,50 @@ async function getAirQuality(city) {
     .slice(0, 5);
   if (!stations.length) return unavailable(city, "live");
 
+  let hasUnverifiedReading = false;
   for (const candidate of stations) {
     const match = candidate.entry;
     const feed = await fetchWaqi(
       `https://api.waqi.info/feed/@${Number(match.uid)}/?token=${encodeURIComponent(waqiToken)}`,
     );
     const data = feed.status === "ok" ? feed.data : null;
-    const aqi = Number(data?.aqi);
-    if (!Number.isFinite(aqi) || aqi < 0 || !data?.time?.s) continue;
+    if (!data) {
+      hasUnverifiedReading = true;
+      continue;
+    }
+    const rawAqi = data?.aqi;
+    const aqi =
+      typeof rawAqi === "number" ||
+      (typeof rawAqi === "string" && rawAqi.trim() !== "")
+        ? Number(rawAqi)
+        : Number.NaN;
+    const readingTime = typeof data?.time?.s === "string" ? data.time.s.trim() : "";
+    if (
+      !Number.isInteger(aqi) ||
+      aqi < 0 ||
+      !readingTime ||
+      !parseWaqiDate(data?.time) ||
+      !Number.isFinite(Date.parse(readingTime))
+    ) {
+      hasUnverifiedReading = true;
+      continue;
+    }
 
     const station = data.city?.name || match.station?.name;
-    if (typeof station !== "string" || !station.trim()) continue;
+    if (typeof station !== "string" || !station.trim()) {
+      hasUnverifiedReading = true;
+      continue;
+    }
     const feedGeo = parseGeo(data.city?.geo);
     const matchGeo = parseGeo(match.station?.geo);
     const sameStation = feedGeo && matchGeo && distanceBetween(feedGeo, matchGeo) <= 3;
     const feedMatchesCity = matchesCity(station, cityInfo, searchCity);
     const feedIsNearby =
       cityInfo?.geo && feedGeo && distanceBetween(cityInfo.geo, feedGeo) <= 50;
-    if (!sameStation && !feedMatchesCity && !feedIsNearby) continue;
+    if (!sameStation && !feedMatchesCity && !feedIsNearby) {
+      hasUnverifiedReading = true;
+      continue;
+    }
 
     const nearby = candidate.nearby;
     const attributions = Array.isArray(data.attributions)
@@ -271,10 +297,18 @@ async function getAirQuality(city) {
             distanceNote: `Approx. ${distanceKm.toFixed(1)} km from ${cityInfo.name} city centre`,
           }
         : {}),
-      readingTime: `${data.time.s}${data.time.tz ? ` (${data.time.tz})` : ""}`,
+      readingTime: `${readingTime}${data.time.tz ? ` (${data.time.tz})` : ""}`,
       source: "World Air Quality Index (WAQI)",
       sourceUrl: "https://waqi.info/",
       attributions,
+    };
+  }
+  if (hasUnverifiedReading) {
+    return {
+      status: "unavailable",
+      mode: "live",
+      city,
+      message: "Station reading unavailable",
     };
   }
   return unavailable(city, "live");

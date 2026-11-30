@@ -7,16 +7,17 @@
     "dev": "vite",
     "dev:api": "node server/api.mjs",
     "build": "tsc --noEmit && vite build",
-    "test": "tsc -p tsconfig.test.json && node --test tests/behavior.test.mjs tests/api.test.mjs",
+    "test": "tsc -p tsconfig.test.json && node --test tests/behavior.test.mjs tests/api.test.mjs tests/aqiDisplay.test.mjs tests/waqi-api.test.mjs && playwright test",
     "preview": "vite preview"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
-    "vite": "latest",
     "react": "latest",
-    "react-dom": "latest"
+    "react-dom": "latest",
+    "vite": "latest"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "typescript": "latest"

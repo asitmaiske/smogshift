@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { getAqiDisplay } from "./aqiDisplay";
 import type { SharedLocation, TemperatureResult } from "./routes";
 
 export type AirQualityContext = {
@@ -10,6 +11,7 @@ export type AirQualityContext = {
   station?: string;
   readingTime?: string;
   source?: string;
+  message?: string;
 };
 
 type Attribution = {
@@ -94,13 +96,37 @@ export default function AirQualityPanel({
   const weatherRequest = useRef(0);
   const locationRequest = useRef(0);
 
+  const aqiDisplay = useMemo(
+    () =>
+      result?.status === "available"
+        ? getAqiDisplay({
+            value: result.aqi,
+            mode: result.mode,
+            station: result.station,
+            readingTime: result.readingTime,
+            source: result.source,
+          })
+        : null,
+    [result],
+  );
+  const unavailableMessage =
+    result?.status === "unavailable"
+      ? result.message
+      : aqiDisplay?.status === "unavailable"
+        ? aqiDisplay.label
+        : "";
+
   useEffect(() => {
     if (!result) {
       onResultChange({ status: "unavailable", city });
       return;
     }
-    if (result.status === "unavailable") {
-      onResultChange({ status: "unavailable", city: result.city });
+    if (result.status === "unavailable" || aqiDisplay?.status !== "available") {
+      onResultChange({
+        status: "unavailable",
+        city: result.city,
+        message: unavailableMessage,
+      });
       return;
     }
     onResultChange({
@@ -113,7 +139,7 @@ export default function AirQualityPanel({
       readingTime: result.readingTime,
       source: result.source,
     });
-  }, [result, city, onResultChange]);
+  }, [result, city, onResultChange, aqiDisplay, unavailableMessage]);
 
   useEffect(() => {
     onTemperatureChange(weather);
@@ -299,20 +325,23 @@ export default function AirQualityPanel({
       {error && <p className="aqi-error" role="status">{error}</p>}
       {locationError && <p className="aqi-error" role="status">{locationError}</p>}
 
-      {result?.status === "available" && (
+      {result?.status === "available" && aqiDisplay?.status === "available" && (
         <div className={`aqi-result ${result.mode === "demo" ? "aqi-demo" : ""}`} aria-live="polite">
           <div className="aqi-value-block">
             <div className="aqi-mode">
               <span className={`status-dot ${result.mode === "live" ? "live-dot" : ""}`} />
               {result.city} · {result.mode === "demo" ? "DEMO MODE · SAMPLE ONLY" : "LIVE STATION READING"}
             </div>
-            <div className="aqi-number">{result.aqi}</div>
+            <div className={`aqi-number ${aqiDisplay.beyondScale ? "aqi-beyond-scale" : ""}`}>
+              {aqiDisplay.label}
+            </div>
             <div className="aqi-scale">{result.scale}</div>
           </div>
           <div className="aqi-details">
             <div className="aqi-detail">
               <span>MONITORING STATION / AREA</span>
               <strong>{result.nearby ? "Nearby station · " : ""}{result.station}</strong>
+              {aqiDisplay.providerNote && <small>{aqiDisplay.providerNote}</small>}
               {result.area && result.area !== result.station && <small>{result.area}</small>}
               {result.distanceNote && (
                 <small>{result.distanceNote}</small>
@@ -341,12 +370,20 @@ export default function AirQualityPanel({
         </div>
       )}
 
-      {result?.status === "unavailable" && (
+      {(result?.status === "unavailable" || aqiDisplay?.status === "unavailable") && (
         <div className="aqi-unavailable" role="status">
           <span className="unavailable-icon" aria-hidden="true">⌕</span>
           <div>
-            <strong>No local AQI available</strong>
-            <p>{result.message || `No station reading was found for ${result.city}. You can still continue planning.`}</p>
+            <strong>
+              {unavailableMessage === "Station reading unavailable"
+                ? unavailableMessage
+                : "No local AQI available"}
+            </strong>
+            <p>
+              {unavailableMessage === "Station reading unavailable"
+                ? "The station value, name, or timestamp could not be verified. You can still continue planning."
+                : unavailableMessage || `No station reading was found for ${result?.city ?? city}. You can still continue planning.`}
+            </p>
           </div>
         </div>
       )}

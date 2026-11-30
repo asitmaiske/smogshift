@@ -181,6 +181,7 @@ h1, h2, h3, p { margin-top: 0; }
 .aqi-mode .status-dot { width: 6px; height: 6px; }
 .aqi-mode .live-dot { background: #559267; }
 .aqi-number { margin: 3px 0 0; color: #314635; font: 800 43px/1.1 Manrope, "Segoe UI", sans-serif; letter-spacing: -2px; }
+.aqi-number.aqi-beyond-scale { max-width: 190px; font-size: 15px; line-height: 1.25; letter-spacing: -.3px; }
 .aqi-scale { color: #7f897f; font-size: 9px; }
 .aqi-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-content: center; }
 .aqi-detail { min-width: 0; }
@@ -449,6 +450,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .header-conditions { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
 .header-location { max-width: 125px; overflow: hidden; color: #c1ccc6; font-size: 10px; font-weight: 600; text-overflow: ellipsis; }
 .header-aqi { border: 1px solid transparent; border-radius: 20px; padding: 5px 8px; font-size: 9px; font-weight: 700; }
+.header-aqi.aqi-beyond-scale { max-width: 190px; overflow-wrap: anywhere; white-space: normal; text-overflow: clip; line-height: 1.25; }
 .header-aqi.good, .aqi-category-pill.good { color: #9be4c0; background: #1b342a; border-color: #315a45; }
 .header-aqi.moderate, .aqi-category-pill.moderate { color: #f0d18a; background: #392f1d; border-color: #5a4928; }
 .header-aqi.elevated, .aqi-category-pill.elevated { color: #ffc48d; background: #3b2b21; border-color: #65412e; }
@@ -700,6 +702,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .header-conditions { gap: 6px; }
   .header-location { max-width: 83px; font-size: 9px; }
   .header-aqi { max-width: 122px; overflow: hidden; padding: 4px 6px; font-size: 8px; text-overflow: ellipsis; }
+  .header-aqi.aqi-beyond-scale { max-width: 122px; overflow: visible; }
   .header-temperature { font-size: 10px; }
   .ask-trigger { padding: 6px 8px; font-size: 8px; white-space: nowrap; }
   .dashboard-main { padding: 18px 18px 28px; }
@@ -715,6 +718,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .header-conditions { gap: 5px; }
   .header-location { max-width: 58px; }
   .header-aqi { max-width: 101px; font-size: 7px; }
+  .header-aqi.aqi-beyond-scale { max-width: 108px; }
   .header-temperature { font-size: 9px; }
   .header-demo-tag { display: none; }
   .topbar-right { gap: 5px; }
