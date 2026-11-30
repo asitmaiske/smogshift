@@ -16,7 +16,6 @@ import {
   demoPlan,
   formatTime,
   highestAqiWindows,
-  makeDemoPlan,
   outdoorMinutesDuringPeak,
   separateTripsAvoided,
   scooterTripAvoidanceText,
@@ -55,6 +54,7 @@ function App() {
   const [swaps, setSwaps] = useState<Swap[]>(demoPlan.swaps);
   const [suggestedEdits, setSuggestedEdits] = useState<SuggestedEdits>({});
   const [busy, setBusy] = useState(false);
+  const [planUnavailable, setPlanUnavailable] = useState(false);
   const [notice, setNotice] = useState("Demo planner ready");
   const [households, setHouseholds] = useState(10);
   const [startLocation, setStartLocation] = useState<SharedLocation | null>(null);
@@ -179,6 +179,7 @@ function App() {
     setPurifierAvailability("none");
     setStartLocation(null);
     setDemoModeKey((current) => current + 1);
+    setPlanUnavailable(false);
     resetTwistState();
     setNotice("Delhi demo routine loaded");
   }
@@ -195,8 +196,8 @@ function App() {
 
   async function generatePlan() {
     setBusy(true);
+    setPlanUnavailable(false);
     setNotice("Reading your routine…");
-    const fallback = makeDemoPlan(prompt);
     try {
       const response = await fetch("/api/plan", {
         method: "POST",
@@ -209,11 +210,8 @@ function App() {
       }
       const result = (await response.json()) as { plan?: Plan; source?: string; message?: string };
       if (result.source === "demo") {
-        setPlan(fallback);
-        setSwaps(fallback.swaps);
-        setSuggestedEdits({});
-        resetTwistState();
-        setNotice(`Demo planner · ${result.message ?? "local demo parser active"}`);
+        setPlanUnavailable(true);
+        setNotice("Live routine generation is unavailable. Your current plan is unchanged.");
         return;
       }
       if (!result.plan || !Array.isArray(result.plan.activities) || !Array.isArray(result.plan.swaps)) {
@@ -226,6 +224,7 @@ function App() {
       setPlan(nextPlan);
       setSwaps(nextPlan.swaps);
       setSuggestedEdits({});
+      setPlanUnavailable(false);
       resetTwistState();
       setNotice(
         nextPlan.source === "gemini"
@@ -233,17 +232,9 @@ function App() {
           : "Demo planner · add a Gemini key to enable GenAI",
       );
     } catch (error) {
-      setPlan(fallback);
-      setSwaps(fallback.swaps);
-      setSuggestedEdits({});
-      resetTwistState();
       const errorMessage = error instanceof Error ? error.message : "API unavailable";
-      const explanation = errorMessage.includes("502")
-        ? "API server is not running; start npm run dev:api for Gemini"
-        : errorMessage.includes("not configured")
-          ? "Gemini key not configured; using the local demo planner"
-          : errorMessage;
-      setNotice(`Demo planner · ${explanation}`);
+      setPlanUnavailable(true);
+      setNotice(`Live routine generation is unavailable (${errorMessage}). Your current plan is unchanged.`);
     } finally {
       setBusy(false);
     }
@@ -453,6 +444,15 @@ function App() {
               <span className="status-dot" /> {notice}
               <span className="status-separator">·</span>
               <span className="fixed-note">School drop-off stays fixed</span>
+              {planUnavailable && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={loadDelhiDemo}
+                >
+                  Use Delhi sample routine
+                </button>
+              )}
             </div>
           </section>
 

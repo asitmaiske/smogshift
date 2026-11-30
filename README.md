@@ -10,9 +10,22 @@ Requires Node.js 22.12 or newer and npm.
 2. Start the app with `npm run dev`.
 3. Open the local URL printed by Vite.
 
-The demo planner works without credentials. It uses a small local parser for the sample routine and labels its results as demo planning.
+The Delhi sample routine and scripted Plot Twists work without credentials. Live routine generation requires Gemini; if it is unavailable, the planner keeps the current schedule and offers the Delhi sample routine instead.
 
-Run the deterministic, no-key behavior tests with `npm test`. The suite covers the confirmed milk-stop receipt, Plot Twist Apply/Undo, locked pickup protection, and Delhi detour limits.
+Run the deterministic, no-key tests with `npm test`. The suite covers the confirmed milk-stop receipt, Plot Twist Apply/Undo, locked pickup protection, Delhi detour limits, and Vercel handler responses.
+
+### Vercel API configuration
+
+The root `api/` directory contains Vercel Functions for `/api/plan`, `/api/air-quality`, `/api/air-quality/nearby`, `/api/weather`, `/api/route-comparison`, `/api/chat`, and `/api/health`. They reuse the handlers in `server/api.mjs`. The proxy in `vite.config.ts` is only for local development.
+
+In the Vercel project, add these under **Settings → Environment Variables**:
+
+- `GEMINI_API_KEY` — optional; required for live routine generation and custom Gemini chat. Without it, routine planning offers the Delhi sample and preset Plot Twists still work.
+- `WAQI_API_TOKEN` — optional; required for live AQI. Without it, Delhi uses clearly labeled demo data and other cities report no local AQI.
+- `ORS_API_KEY` — optional; required for live route comparison.
+- `GEMINI_MODEL` — optional model override; defaults to `gemini-2.5-flash`.
+
+Keep these values server-side. Do not prefix them with `VITE_` or put them in browser code.
 
 ### Optional Gemini routine interpreter
 

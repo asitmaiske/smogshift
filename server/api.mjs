@@ -1,10 +1,15 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { localChatReply } from "../src/chatDemo.mjs";
 import { isPresetTwist, scriptedTwist } from "../src/demoTwists.mjs";
 
-await loadLocalEnv();
+const isLocalServerEntry = process.argv[1]
+  ? import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+  : false;
+
+if (isLocalServerEntry) await loadLocalEnv();
 
 const port = Number(process.env.API_PORT ?? 3001);
 const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
@@ -34,7 +39,7 @@ const indiaCityCenters = [
   { name: "Surat", aliases: ["surat"], geo: [21.1702, 72.8311] },
 ];
 
-createServer(async (request, response) => {
+export async function handleApiRequest(request, response) {
   setHeaders(response);
   if (request.method === "GET" && request.url === "/api/health") {
     return sendJson(response, 200, { enabled: Boolean(process.env.GEMINI_API_KEY) });
@@ -152,9 +157,13 @@ createServer(async (request, response) => {
     const message = error instanceof Error ? error.message : "The AI planner could not complete the request.";
     return sendJson(response, status, { error: message });
   }
-}).listen(port, "127.0.0.1", () => {
-  console.log(`SmogShift API listening at http://127.0.0.1:${port}`);
-});
+}
+
+if (isLocalServerEntry) {
+  createServer(handleApiRequest).listen(port, "127.0.0.1", () => {
+    console.log(`SmogShift API listening at http://127.0.0.1:${port}`);
+  });
+}
 
 async function getAirQuality(city) {
   const searchCity = city.split(",")[0].trim();
@@ -1274,6 +1283,33 @@ function extractFixedPickupTime(message) {
 }
 
 async function readRequestBody(request) {
+  let parsedBody;
+  try {
+    parsedBody = request.body;
+  } catch {
+    throw new RequestError(400, "Request must contain valid JSON.");
+  }
+  if (parsedBody !== undefined) {
+    if (parsedBody && typeof parsedBody === "object" && !Buffer.isBuffer(parsedBody)) {
+      if (Buffer.byteLength(JSON.stringify(parsedBody)) > 16_000) {
+        throw new RequestError(413, "Request is too large.");
+      }
+      return parsedBody;
+    }
+    const data = Buffer.isBuffer(parsedBody) ? parsedBody.toString("utf8") : parsedBody;
+    if (typeof data !== "string") {
+      throw new RequestError(400, "Request must contain valid JSON.");
+    }
+    if (Buffer.byteLength(data) > 16_000) {
+      throw new RequestError(413, "Request is too large.");
+    }
+    try {
+      return JSON.parse(data);
+    } catch {
+      throw new RequestError(400, "Request must contain valid JSON.");
+    }
+  }
+
   let data = "";
   for await (const chunk of request) {
     data += chunk;
