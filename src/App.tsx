@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import AirQualityPanel, { type AirQualityContext } from "./AirQualityPanel";
 import AskSmogShift from "./AskSmogShift";
 import RouteComparison from "./RouteComparison";
@@ -19,21 +19,24 @@ import {
   makeDemoPlan,
   outdoorMinutesDuringPeak,
   separateTripsAvoided,
+  scooterTripAvoidanceText,
   type Activity,
   type Plan,
   type Swap,
 } from "./planner";
+import {
+  applyPlannerProposal,
+  projectPlannerProposal,
+  restorePlannerState,
+  togglePlannerSwap,
+  type PlannerState,
+  type SuggestedEdits,
+} from "./plannerState";
 
 const initialPrompt =
   "School drop-off is fixed at 8 AM, I have a fixed 2 PM pickup, Grandma walks at 7, and I need groceries and milk. We have one scooter and no air purifier.";
 
-type SuggestedEdits = Record<string, Partial<Activity> & { removed?: boolean }>;
-
-type AppliedSnapshot = {
-  swaps: Swap[];
-  edits: SuggestedEdits;
-  confirmations: MilkConfirmations;
-};
+type AppliedSnapshot = PlannerState;
 
 type ReceiptHighlight = "outdoor" | "trips";
 
@@ -88,6 +91,7 @@ function App() {
   const [atRiskActivityIds, setAtRiskActivityIds] = useState<string[]>([]);
   const [receiptHighlights, setReceiptHighlights] = useState<ReceiptHighlight[]>([]);
   const [undoSnapshot, setUndoSnapshot] = useState<AppliedSnapshot | null>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
 
   const original = useMemo(() => plan.activities, [plan]);
   const suggested = useMemo(
@@ -246,17 +250,8 @@ function App() {
   }
 
   function toggleSwap(id: Swap["id"]) {
-    if (
-      id === "milk" &&
-      (!milkConfirmations.shopOpen ||
-        !milkConfirmations.onRoute ||
-        !milkConfirmations.scooterAvailable)
-    ) {
-      return;
-    }
-    setSwaps((current) =>
-      current.map((swap) => (swap.id === id ? { ...swap, accepted: !swap.accepted } : swap)),
-    );
+    const state = { swaps, edits: suggestedEdits, confirmations: milkConfirmations };
+    setSwaps(togglePlannerSwap(state, id).swaps);
   }
 
   function updateMilkConfirmation(key: keyof MilkConfirmations, value: boolean) {
@@ -300,34 +295,23 @@ function App() {
   }
 
   function projectProposal(proposal: ChatProposal): ProjectedScenario {
-    const projectedSwaps = swaps.map((swap) => {
-      const update = proposal.swapUpdates.find((item) => item.id === swap.id);
-      return update ? { ...swap, accepted: update.accepted } : swap;
-    });
-    const projectedEdits = { ...suggestedEdits };
-    for (const update of proposal.updates) {
-      projectedEdits[update.id] = { ...projectedEdits[update.id], ...update };
-    }
-    for (const id of proposal.removeActivityIds) {
-      projectedEdits[id] = { ...projectedEdits[id], removed: true };
-    }
-    const afterTimeline = applySwaps(plan, projectedSwaps)
-      .map((activity) => ({ ...activity, ...projectedEdits[activity.id] }))
-      .filter((activity) => !activity.removed);
-    const afterPeak = outdoorMinutesDuringPeak(afterTimeline);
-    return {
-      beforeTimeline: suggested,
-      afterTimeline,
-      beforeReceipt: currentReceipt,
-      afterReceipt: {
-        outdoorPeakMinutes: afterPeak,
-        minutesReduced: Math.max(0, originalPeak - afterPeak),
-        scooterTripsAvoided: separateTripsAvoided(projectedSwaps),
-      },
-    };
+    return projectPlannerProposal(
+      { swaps, edits: suggestedEdits, confirmations: milkConfirmations },
+      proposal,
+      plan,
+    );
   }
 
-  function applyChatProposal(proposal: ChatProposal) {
+  function applyChatProposal(proposal: ChatProposal): boolean {
+    const currentState = { swaps, edits: suggestedEdits, confirmations: milkConfirmations };
+    let nextState: PlannerState;
+    try {
+      nextState = applyPlannerProposal(currentState, proposal, plan);
+    } catch (error) {
+      const explanation = error instanceof Error ? error.message : "The change was rejected.";
+      setNotice(`Could not apply the proposed change: ${explanation}`);
+      return false;
+    }
     const projected = projectProposal(proposal);
     setReceiptHighlights([
       ...(projected.beforeReceipt.outdoorPeakMinutes !== projected.afterReceipt.outdoorPeakMinutes
@@ -337,35 +321,21 @@ function App() {
         ? ["trips" as const]
         : []),
     ]);
-    setUndoSnapshot({ swaps, edits: suggestedEdits, confirmations: milkConfirmations });
-    setSwaps((current) =>
-      current.map((swap) => {
-        const update = proposal.swapUpdates.find((item) => item.id === swap.id);
-        return update ? { ...swap, accepted: update.accepted } : swap;
-      }),
-    );
-    setSuggestedEdits((current) => {
-      const next = { ...current };
-      for (const update of proposal.updates) {
-        next[update.id] = { ...next[update.id], ...update };
-      }
-      for (const id of proposal.removeActivityIds) {
-        next[id] = { ...next[id], removed: true };
-      }
-      return next;
-    });
-    if (proposal.confirmations) {
-      setMilkConfirmations((current) => ({ ...current, ...proposal.confirmations }));
-    }
+    setUndoSnapshot(currentState);
+    setSwaps(nextState.swaps);
+    setSuggestedEdits(nextState.edits);
+    setMilkConfirmations(nextState.confirmations);
     setHighlightedActivityIds(proposal.highlightedIds);
     setAtRiskActivityIds(proposal.atRiskIds);
+    return true;
   }
 
   function undoChatProposal() {
     if (!undoSnapshot) return;
-    setSwaps(undoSnapshot.swaps);
-    setSuggestedEdits(undoSnapshot.edits);
-    setMilkConfirmations(undoSnapshot.confirmations);
+    const restored = restorePlannerState(undoSnapshot);
+    setSwaps(restored.swaps);
+    setSuggestedEdits(restored.edits);
+    setMilkConfirmations(restored.confirmations);
     setUndoSnapshot(null);
     setHighlightedActivityIds([]);
     setAtRiskActivityIds([]);
@@ -591,9 +561,7 @@ function App() {
               <div className="impact-icon mint">↗</div>
               <div className="impact-label">SCOOTER TRIPS</div>
               <div className="impact-number" aria-live="polite">{tripsAvoided}<span> avoided</span></div>
-              <p>{tripsAvoided === 1
-                ? "1 separate scooter trip avoided if you follow this plan."
-                : `${tripsAvoided} separate scooter trips avoided with the current plan.`}</p>
+              <p>{scooterTripAvoidanceText(tripsAvoided)}</p>
               <div className="comparison-line"><span>Trip count only</span><i /><b>No emissions estimate</b></div>
             </article>
             <article className="impact-card home-card">
@@ -659,7 +627,11 @@ function App() {
             onApply={applyChatProposal}
             onUndo={undoChatProposal}
             canUndo={Boolean(undoSnapshot)}
-            onClose={() => setAskOpen(false)}
+            isOpen={askOpen}
+            onClose={() => {
+              setAskOpen(false);
+              launcherRef.current?.focus();
+            }}
             onPreview={(highlighted, atRisk) => {
               setHighlightedActivityIds(highlighted);
               setAtRiskActivityIds(atRisk);
@@ -672,6 +644,7 @@ function App() {
         </div>
         <button
           type="button"
+          ref={launcherRef}
           className="assistant-launcher"
           onClick={() => setAskOpen((current) => !current)}
           aria-label={askOpen ? "Close Ask SmogShift" : "Open Ask SmogShift"}

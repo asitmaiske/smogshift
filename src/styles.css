@@ -17,7 +17,7 @@
 body { margin: 0; min-width: 320px; background: #f5f7f3; }
 button, textarea, input { font: inherit; }
 button { cursor: pointer; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #afc8ad; outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid #afc8ad; outline-offset: 2px; }
 .app-shell { min-height: 100vh; }
 
 .topbar {

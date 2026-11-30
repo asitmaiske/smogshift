@@ -12,6 +12,8 @@ Requires Node.js 22.12 or newer and npm.
 
 The demo planner works without credentials. It uses a small local parser for the sample routine and labels its results as demo planning.
 
+Run the deterministic, no-key behavior tests with `npm test`. The suite covers the confirmed milk-stop receipt, Plot Twist Apply/Undo, locked pickup protection, and Delhi detour limits.
+
 ### Optional Gemini routine interpreter
 
 1. Copy `.env.example` to `.env`.
@@ -23,7 +25,7 @@ The key is read by the local Node API server and is not sent to the browser. The
 
 ### Ask SmogShift and Plot Twist
 
-Open **Ask SmogShift** in the header to ask about the selected city/AQI result, current timeline, locked commitments, accepted swaps, or Impact Receipt. The three Delhi Plot Twist presets work without credentials and are labelled **Demo Mode**. A twist is previewed before it changes the plan; **Apply** updates the timeline and calculated receipt, and **Undo** restores the prior plan. Locked school drop-off and pickup activities cannot be moved or removed. Custom questions and twists use the server-side Gemini key when configured; without it, common questions get local demo replies and custom twists explain that Gemini is required.
+Open **Ask SmogShift** from the floating launcher to ask about the selected city/AQI result, current timeline, locked commitments, accepted swaps, or Impact Receipt. The three Delhi Plot Twist presets and common plan/AQI/receipt replies run locally without credentials and are labelled **Demo Mode**. A twist is previewed before it changes the plan; **Apply** updates the timeline and calculated receipt, and **Undo** restores the prior plan. Locked school drop-off and pickup activities cannot be moved or removed. Other questions and custom twists use the server-side Gemini key when configured.
 
 The Delhi milk-stop demo requires confirming that the shop is open and on the pickup route before accepting the swap. Its receipt counts one separate scooter trip avoided only when that swap is accepted. Trip counts are not emissions estimates.
 

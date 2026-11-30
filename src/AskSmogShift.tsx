@@ -1,11 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChatContext, ChatProposal, ChatReply, ProjectedScenario } from "./chat";
 import { formatTime } from "./planner";
-
-type PresetTwist =
-  | "The milk shop is closed"
-  | "The scooter is unavailable"
-  | "I have no extra time after pickup";
+import { localChatReply } from "./chatDemo.mjs";
+import { isPresetTwist, scriptedTwist, type PresetTwist } from "./demoTwists.mjs";
 
 type Message = {
   id: number;
@@ -30,9 +27,10 @@ const presetTwists: PresetTwist[] = [
 type AskSmogShiftProps = {
   context: ChatContext;
   projectProposal: (proposal: ChatProposal) => ProjectedScenario;
-  onApply: (proposal: ChatProposal) => void;
+  onApply: (proposal: ChatProposal) => boolean;
   onUndo: () => void;
   canUndo: boolean;
+  isOpen: boolean;
   onClose: () => void;
   onPreview: (highlightedIds: string[], atRiskIds: string[]) => void;
   onClearPreview: () => void;
@@ -44,6 +42,7 @@ export default function AskSmogShift({
   onApply,
   onUndo,
   canUndo,
+  isOpen,
   onClose,
   onPreview,
   onClearPreview,
@@ -61,6 +60,11 @@ export default function AskSmogShift({
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
   const [messageId, setMessageId] = useState(2);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (isOpen) closeButtonRef.current?.focus();
+  }, [isOpen]);
 
   async function sendMessage(message: string, preset?: PresetTwist) {
     const text = message.trim();
@@ -73,22 +77,30 @@ export default function AskSmogShift({
     setPreview(null);
     onClearPreview();
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, preset, context }),
-      });
-      const body = (await response.json().catch(() => ({}))) as Partial<ChatReply> & {
-        error?: string;
-      };
-      if (!response.ok) {
-        throw new Error(body.error ?? `Ask SmogShift returned ${response.status}`);
-      }
-      if (
-        (body.mode !== "demo" && body.mode !== "gemini") ||
-        typeof body.reply !== "string"
-      ) {
-        throw new Error("Ask SmogShift returned an unexpected response.");
+      let body: ChatReply;
+      if (preset && isPresetTwist(preset)) {
+        body = scriptedTwist(preset, context);
+      } else if (text.toLocaleLowerCase().match(/milk|tomorrow|tonight|receipt|trip|exposure|minutes|impact|aqi|air quality|pollution|smog|why|suggest|walk|schedule|plan/)) {
+        body = localChatReply(text, context);
+      } else {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, context }),
+        });
+        const result = (await response.json().catch(() => ({}))) as Partial<ChatReply> & {
+          error?: string;
+        };
+        if (!response.ok) {
+          throw new Error(result.error ?? `Ask SmogShift returned ${response.status}`);
+        }
+        if (
+          (result.mode !== "demo" && result.mode !== "gemini") ||
+          typeof result.reply !== "string"
+        ) {
+          throw new Error("Ask SmogShift returned an unexpected response.");
+        }
+        body = result as ChatReply;
       }
       setMessages((current) => [
         ...current,
@@ -124,7 +136,7 @@ export default function AskSmogShift({
 
   function applyPreview() {
     if (!preview) return;
-    onApply(preview.proposal);
+    if (!onApply(preview.proposal)) return;
     setMessages((current) => [
       ...current,
       {
@@ -161,7 +173,13 @@ export default function AskSmogShift({
           <div className="eyebrow">YOUR PLAN, IN CONTEXT</div>
           <h3>Ask SmogShift</h3>
         </div>
-        <button className="ask-close" type="button" onClick={onClose} aria-label="Close chat">
+        <button
+          ref={closeButtonRef}
+          className="ask-close"
+          type="button"
+          onClick={onClose}
+          aria-label="Close Ask SmogShift chat"
+        >
           <span aria-hidden="true">×</span>
           <span className="ask-close-label">Close</span>
         </button>
@@ -180,7 +198,7 @@ export default function AskSmogShift({
         <span className="context-chip">{context.acceptedSwaps.length} accepted swaps</span>
       </div>
 
-      <div className="ask-messages" aria-live="polite">
+      <div className="ask-messages" role="log" aria-label="Chat conversation" aria-live="polite" aria-relevant="additions text" aria-busy={busy}>
         {messages.map((message) => (
           <div className={`chat-message ${message.role}`} key={message.id}>
             <p>{message.text}</p>
@@ -247,7 +265,7 @@ export default function AskSmogShift({
 
       <div className="twist-actions">
         <div className="twist-title">Plot Twist</div>
-        <div className="preset-list">
+        <div className="preset-list" role="group" aria-label="Plot Twist options">
           {presetTwists.map((twist) => (
             <button
               type="button"

@@ -1,4 +1,4 @@
-import type { Activity, Swap } from "./planner";
+import type { Activity, Swap } from "./planner.js";
 
 export type MilkConfirmations = {
   shopOpen: boolean;

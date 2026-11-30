@@ -55,3 +55,16 @@ export type TemperatureResult =
       city: string;
       message: string;
     };
+
+export const delhiDemoDurations = {
+  baselineMin: 26,
+  lowerAqiRouteMin: 30,
+} as const;
+
+export function isWithinDetourLimit(
+  routeDurationMin: number,
+  baselineDurationMin: number,
+  maxExtraMinutes: number,
+): boolean {
+  return routeDurationMin - baselineDurationMin <= maxExtraMinutes;
+}

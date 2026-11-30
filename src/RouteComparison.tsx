@@ -6,6 +6,7 @@ import type {
   RouteStation,
   SharedLocation,
 } from "./routes";
+import { delhiDemoDurations, isWithinDetourLimit } from "./routes";
 
 const routeColors = ["#397958", "#8a6bb2"];
 
@@ -15,7 +16,7 @@ function makeDelhiDemo(): RouteComparisonResult {
   const routeA: ComparedRoute = {
     id: "route-a",
     name: "Route A",
-    durationMin: 26,
+    durationMin: delhiDemoDurations.baselineMin,
     distanceKm: 8.3,
     areas: ["Connaught Place", "Mandi House"],
     coordinates: [
@@ -37,7 +38,7 @@ function makeDelhiDemo(): RouteComparisonResult {
   const routeB: ComparedRoute = {
     id: "route-b",
     name: "Route B",
-    durationMin: 30,
+    durationMin: delhiDemoDurations.lowerAqiRouteMin,
     distanceKm: 9.1,
     areas: ["Lodhi Road", "India Gate"],
     coordinates: [
@@ -315,9 +316,10 @@ export default function RouteComparison({
       </div>
 
       <form className="route-form" onSubmit={compareLiveRoutes}>
-        <label>
+        <label htmlFor="route-start">
           <span>STARTING POINT</span>
           <input
+            id="route-start"
             value={start}
             onChange={(event) => {
               setStart(event.target.value);
@@ -327,28 +329,31 @@ export default function RouteComparison({
             maxLength={120}
           />
         </label>
-        <label>
+        <label htmlFor="route-destination">
           <span>DESTINATION</span>
           <input
+            id="route-destination"
             value={destination}
             onChange={(event) => setDestination(event.target.value)}
             placeholder="Enter a destination"
             maxLength={120}
           />
         </label>
-        <label>
+        <label htmlFor="route-mode">
           <span>TRAVEL MODE</span>
-          <select value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}>
+          <select id="route-mode" value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}>
             <option value="scooter">Scooter / car</option>
             <option value="cycling">Cycling</option>
             <option value="walking">Walking</option>
           </select>
         </label>
-        <label>
+        <label htmlFor="max-extra-time">
           <span>MAX EXTRA TIME</span>
           <div className="detour-input">
             <input
+              id="max-extra-time"
               type="number"
+              aria-label="Maximum extra travel time in minutes"
               min={0}
               max={60}
               value={maxExtraMinutes}
@@ -365,7 +370,7 @@ export default function RouteComparison({
       {error && <p className="route-error" role="alert">{error}</p>}
 
       {result && (
-        <div className="route-results" aria-live="polite">
+        <div className="route-results" aria-live="polite" aria-label="Route comparison results">
           <div className="route-result-heading">
             <strong>{result.mode === "demo" ? "DELHI ROUTE DEMO · FICTIONAL ROUTES & STATION READINGS" : "LIVE ROUTES · STATION OBSERVATIONS"}</strong>
             {result.mode === "live" && <span>Live routing and AQI</span>}
@@ -388,7 +393,11 @@ export default function RouteComparison({
             {routes.map((route, index) => {
               const isBaseline = baseline?.id === route.id;
               const extraMinutes = baseline ? route.durationMin - baseline.durationMin : 0;
-              const eligible = extraMinutes <= maxExtraMinutes;
+              const eligible = isWithinDetourLimit(
+                route.durationMin,
+                baseline?.durationMin ?? route.durationMin,
+                maxExtraMinutes,
+              );
               return (
                 <article className={`route-option ${isBaseline ? "baseline-route" : ""}`} key={route.id}>
                   <div className="route-option-top">

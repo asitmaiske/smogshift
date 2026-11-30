@@ -257,6 +257,12 @@ export function separateTripsAvoided(swaps: Swap[]): number {
   ).length;
 }
 
+export function scooterTripAvoidanceText(count: number): string {
+  return count === 1
+    ? "1 separate scooter trip avoided if you follow this plan."
+    : `${count} separate scooter trips avoided with the current plan.`;
+}
+
 export function communityEstimate(households: number): {
   sharedVehicles: number;
   tripsAvoided: number;

@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": false,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": false,
+    "outDir": "node_modules/.cache/smogshift-tests",
+    "rootDir": "src"
+  },
+  "include": [
+    "src/chat.ts",
+    "src/planner.ts",
+    "src/plannerState.ts",
+    "src/routes.ts"
+  ]
+}
